@@ -4,8 +4,13 @@ from app.data.loader import list_available_datasets
 from app.modules.admin.models import ResetRequest, StoreInfo, StoreStatus
 
 
+def _get_store_type_str() -> str:
+    if isinstance(store, JsonFileStore):
+        return "json"
+    return "memory"
+
+
 def get_store_status() -> StoreStatus:
-    store_type = type(store).__name__
     data_file = None
     auto_save = False
 
@@ -24,7 +29,7 @@ def get_store_status() -> StoreStatus:
     }
 
     return StoreStatus(
-        store_type=store_type,
+        store_type=_get_store_type_str(),
         seed_dataset=getattr(store, "_dataset", settings.seed_dataset),
         data_file=data_file,
         auto_save=auto_save,
@@ -33,7 +38,6 @@ def get_store_status() -> StoreStatus:
 
 
 def get_store_info() -> StoreInfo:
-    store_type = type(store).__name__
     data_file = None
     auto_save = False
 
@@ -42,7 +46,7 @@ def get_store_info() -> StoreInfo:
         auto_save = store._auto_save
 
     return StoreInfo(
-        store_type=store_type,
+        store_type=_get_store_type_str(),
         seed_dataset=getattr(store, "_dataset", settings.seed_dataset),
         available_datasets=list_available_datasets(),
         data_file=data_file,

@@ -61,14 +61,28 @@ const selectedMemberName = computed(() => {
 const categoryCount = computed(() => new Set(recommendations.value.map((fruit) => fruit.category)).size)
 
 async function loadRecommendations(forceReplace = false) {
+  let hasError = false
   const recommendationList = await recommendationApi
     .list(selectedMemberId.value || undefined)
-    .catch(() => forceReplace ? [] : fallbackRecommendations)
+    .catch((e) => {
+      hasError = true
+      return forceReplace ? recommendations.value : fallbackRecommendations
+    })
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   recommendations.value = keepList(recommendationList, recommendations.value, forceReplace)
 }
 
 async function loadAll(forceReplace = false) {
-  const memberList = await memberApi.list().catch(() => forceReplace ? [] : fallbackMembers)
+  let hasError = false
+  const memberList = await memberApi.list().catch((e) => {
+    hasError = true
+    return forceReplace ? members.value : fallbackMembers
+  })
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   members.value = keepList(memberList, members.value, forceReplace)
   if (forceReplace) {
     selectedMemberId.value = 0

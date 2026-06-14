@@ -145,10 +145,20 @@ const topLevelName = computed(() => levels.value.at(-1)?.name || '-')
 const favoriteCount = computed(() => new Set(members.value.flatMap((member) => member.favorite_categories)).size)
 
 async function loadData(forceReplace = false) {
+  let hasError = false
   const [memberList, levelList] = await Promise.all([
-    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
-    levelApi.list().catch(() => forceReplace ? [] : fallbackLevels),
+    memberApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? members.value : fallbackMembers
+    }),
+    levelApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? levels.value : fallbackLevels
+    }),
   ])
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   members.value = keepList(memberList, members.value, forceReplace)
   levels.value = keepList(levelList, levels.value, forceReplace)
   form.level_id = levelList[0]?.id || levels.value[0]?.id || 1

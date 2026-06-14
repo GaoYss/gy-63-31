@@ -92,7 +92,14 @@ function levelProgress(level) {
 }
 
 async function loadLevels(forceReplace = false) {
-  const levelList = await levelApi.list().catch(() => forceReplace ? [] : fallbackLevels)
+  let hasError = false
+  const levelList = await levelApi.list().catch((e) => {
+    hasError = true
+    return forceReplace ? levels.value : fallbackLevels
+  })
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   levels.value = keepList(levelList, levels.value, forceReplace)
 }
 

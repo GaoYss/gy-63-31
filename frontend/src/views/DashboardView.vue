@@ -86,12 +86,28 @@ const topMembers = computed(() => [...members.value].sort((a, b) => b.points - a
 const { refreshCounter, isForcedRefresh } = useDataRefresh()
 
 async function loadAll(forceReplace = false) {
+  let hasError = false
   const [memberList, presaleList, rewardList, recommendationList] = await Promise.all([
-    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
-    presaleApi.list().catch(() => forceReplace ? [] : fallbackPresales),
-    pointApi.rewards().catch(() => forceReplace ? [] : fallbackRewards),
-    recommendationApi.list().catch(() => forceReplace ? [] : fallbackRecommendations),
+    memberApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? members.value : fallbackMembers
+    }),
+    presaleApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? presales.value : fallbackPresales
+    }),
+    pointApi.rewards().catch((e) => {
+      hasError = true
+      return forceReplace ? rewards.value : fallbackRewards
+    }),
+    recommendationApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? recommendations.value : fallbackRecommendations
+    }),
   ])
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   members.value = keepList(memberList, members.value, forceReplace)
   presales.value = keepList(presaleList, presales.value, forceReplace)
   rewards.value = keepList(rewardList, rewards.value, forceReplace)

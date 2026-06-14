@@ -80,17 +80,34 @@ const currentMember = computed(() => members.value.find((member) => member.id ==
 const totalStock = computed(() => rewards.value.reduce((sum, reward) => sum + reward.stock, 0))
 
 async function loadRecords(forceReplace = false) {
+  let hasError = false
   const recordList = await pointApi
     .records(selectedMemberId.value)
-    .catch(() => forceReplace ? [] : fallbackRecords)
+    .catch((e) => {
+      hasError = true
+      return forceReplace ? records.value : fallbackRecords
+    })
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   records.value = keepList(recordList, records.value, forceReplace)
 }
 
 async function loadData(forceReplace = false) {
+  let hasError = false
   const [rewardList, memberList] = await Promise.all([
-    pointApi.rewards().catch(() => forceReplace ? [] : fallbackRewards),
-    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
+    pointApi.rewards().catch((e) => {
+      hasError = true
+      return forceReplace ? rewards.value : fallbackRewards
+    }),
+    memberApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? members.value : fallbackMembers
+    }),
   ])
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   rewards.value = keepList(rewardList, rewards.value, forceReplace)
   members.value = keepList(memberList, members.value, forceReplace)
   selectedMemberId.value = memberList[0]?.id || members.value[0]?.id || 0

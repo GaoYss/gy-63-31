@@ -131,11 +131,21 @@ function progressOf(presale) {
 }
 
 async function loadData(forceReplace = false) {
+  let hasError = false
   const [presaleList, orderList, memberList] = await Promise.all([
-    presaleApi.list().catch(() => forceReplace ? [] : fallbackPresales),
+    presaleApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? presales.value : fallbackPresales
+    }),
     presaleApi.orders().catch(() => []),
-    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
+    memberApi.list().catch((e) => {
+      hasError = true
+      return forceReplace ? members.value : fallbackMembers
+    }),
   ])
+  if (hasError && forceReplace) {
+    throw new Error('后端响应失败，已保留当前数据')
+  }
   presales.value = keepList(presaleList, presales.value, forceReplace)
   orders.value = Array.isArray(orderList) ? orderList : []
   members.value = keepList(memberList, members.value, forceReplace)

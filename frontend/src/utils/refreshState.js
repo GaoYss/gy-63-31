@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 const refreshCounter = ref(0)
 const currentDataset = ref('demo')
+const currentStoreType = ref('json')
 const storeStatus = ref(null)
 const isForcedRefresh = ref(false)
 const lastRefreshTime = ref(null)
@@ -21,6 +22,7 @@ export function useDataRefresh() {
   return {
     refreshCounter,
     currentDataset,
+    currentStoreType,
     storeStatus,
     isForcedRefresh,
     lastRefreshTime,
