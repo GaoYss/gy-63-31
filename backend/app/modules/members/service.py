@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.core.persistence import try_save
 from app.core.store import store
 from app.modules.levels.service import get_level
 from app.modules.members.models import Member, MemberCreate, MemberUpdate
@@ -26,6 +27,7 @@ def create_member(payload: MemberCreate) -> Member:
     member_id = store.next_id(store.members)
     member = {"id": member_id, **payload.model_dump()}
     store.members[member_id] = member
+    try_save()
     return _with_level(member)
 
 
@@ -38,4 +40,5 @@ def update_member(member_id: int, payload: MemberUpdate) -> Member:
     if "level_id" in updates:
         get_level(updates["level_id"])
     existing.update(updates)
+    try_save()
     return _with_level(existing)

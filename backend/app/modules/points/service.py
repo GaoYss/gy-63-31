@@ -2,6 +2,7 @@ from datetime import datetime
 
 from fastapi import HTTPException
 
+from app.core.persistence import try_save
 from app.core.store import store
 from app.modules.points.models import PointAdjustRequest, PointRecord, RedeemRequest, RedeemResult, Reward
 
@@ -40,6 +41,7 @@ def redeem_reward(payload: RedeemRequest) -> RedeemResult:
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
     store.point_records.append(record)
+    try_save()
 
     return RedeemResult(
         member_id=member["id"],
@@ -68,4 +70,5 @@ def adjust_points(payload: PointAdjustRequest) -> PointRecord:
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
     store.point_records.append(record)
+    try_save()
     return PointRecord(**record)

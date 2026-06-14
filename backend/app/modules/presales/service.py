@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.core.persistence import try_save
 from app.core.store import store
 from app.modules.presales.models import Presale, PresaleCreate, PresaleOrder, PresaleOrderCreate
 
@@ -18,6 +19,7 @@ def create_presale(payload: PresaleCreate) -> Presale:
     presale_id = store.next_id(store.presales)
     presale = {"id": presale_id, **payload.model_dump()}
     store.presales[presale_id] = presale
+    try_save()
     return _presale(presale)
 
 
@@ -43,4 +45,5 @@ def reserve_presale(payload: PresaleOrderCreate) -> PresaleOrder:
         "status": "reserved",
     }
     store.presale_orders.append(order)
+    try_save()
     return PresaleOrder(**order)

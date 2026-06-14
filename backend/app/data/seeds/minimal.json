@@ -1,0 +1,17 @@
+{
+  "levels": {
+    "1": {
+      "id": 1,
+      "name": "普通会员",
+      "min_points": 0,
+      "discount": 1.0,
+      "benefits": ["积分累计"]
+    }
+  },
+  "members": {},
+  "rewards": {},
+  "presales": {},
+  "fruits": {},
+  "point_records": [],
+  "presale_orders": []
+}

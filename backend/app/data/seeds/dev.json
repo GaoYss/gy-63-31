@@ -1,0 +1,117 @@
+{
+  "levels": {
+    "1": {
+      "id": 1,
+      "name": "普通会员",
+      "min_points": 0,
+      "discount": 1.0,
+      "benefits": ["积分累计", "新品提醒"]
+    },
+    "2": {
+      "id": 2,
+      "name": "银卡会员",
+      "min_points": 500,
+      "discount": 0.95,
+      "benefits": ["95折优惠", "生日双倍积分"]
+    },
+    "3": {
+      "id": 3,
+      "name": "金卡会员",
+      "min_points": 1500,
+      "discount": 0.9,
+      "benefits": ["9折优惠", "预售优先购", "专属推荐"]
+    },
+    "4": {
+      "id": 4,
+      "name": "钻石会员",
+      "min_points": 5000,
+      "discount": 0.85,
+      "benefits": ["85折优惠", "专属客服", "免费配送", "新品优先购"]
+    }
+  },
+  "members": {
+    "1": {
+      "id": 1,
+      "name": "张三",
+      "phone": "13900000001",
+      "level_id": 1,
+      "points": 0,
+      "favorite_categories": []
+    },
+    "2": {
+      "id": 2,
+      "name": "李四",
+      "phone": "13900000002",
+      "level_id": 2,
+      "points": 720,
+      "favorite_categories": ["苹果", "柑橘"]
+    },
+    "3": {
+      "id": 3,
+      "name": "王五",
+      "phone": "13900000003",
+      "level_id": 4,
+      "points": 8500,
+      "favorite_categories": ["热带水果", "进口水果", "莓果"]
+    }
+  },
+  "rewards": {
+    "1": {
+      "id": 1,
+      "title": "10元水果券",
+      "points_cost": 300,
+      "stock": 100,
+      "description": "满39元可用。"
+    },
+    "2": {
+      "id": 2,
+      "title": "20元水果券",
+      "points_cost": 500,
+      "stock": 50,
+      "description": "满99元可用。"
+    },
+    "3": {
+      "id": 3,
+      "title": "免费配送券",
+      "points_cost": 100,
+      "stock": 200,
+      "description": "订单满59元免配送费。"
+    }
+  },
+  "presales": {
+    "1": {
+      "id": 1,
+      "title": "测试预售A",
+      "fruit_name": "测试水果A",
+      "price": 19.9,
+      "original_price": 29.9,
+      "start_date": "2026-06-01",
+      "end_date": "2026-06-30",
+      "pickup_date": "2026-07-05",
+      "quota": 100,
+      "reserved": 10
+    }
+  },
+  "fruits": {
+    "1": {
+      "id": 1,
+      "name": "测试水果1",
+      "category": "测试分类",
+      "freshness_score": 90,
+      "origin": "测试产地",
+      "price": 9.9,
+      "tags": ["测试"]
+    },
+    "2": {
+      "id": 2,
+      "name": "测试水果2",
+      "category": "测试分类",
+      "freshness_score": 85,
+      "origin": "测试产地",
+      "price": 19.9,
+      "tags": ["测试", "热销"]
+    }
+  },
+  "point_records": [],
+  "presale_orders": []
+}

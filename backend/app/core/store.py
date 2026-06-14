@@ -1,155 +1,32 @@
+import json
+import os
+import threading
+from abc import ABC, abstractmethod
 from datetime import date
+from pathlib import Path
+from typing import Any
+
+from app.core.config import settings
+from app.data.loader import dump_for_json, load_seed_data
 
 
-class MemoryStore:
-    def __init__(self) -> None:
-        self.levels = {
-            1: {
-                "id": 1,
-                "name": "普通会员",
-                "min_points": 0,
-                "discount": 1.0,
-                "benefits": ["积分累计", "新品提醒"],
-            },
-            2: {
-                "id": 2,
-                "name": "银卡会员",
-                "min_points": 500,
-                "discount": 0.95,
-                "benefits": ["95折优惠", "生日双倍积分"],
-            },
-            3: {
-                "id": 3,
-                "name": "金卡会员",
-                "min_points": 1500,
-                "discount": 0.9,
-                "benefits": ["9折优惠", "预售优先购", "专属推荐"],
-            },
-        }
-        self.members = {
-            1: {
-                "id": 1,
-                "name": "李明",
-                "phone": "13800000001",
-                "level_id": 2,
-                "points": 860,
-                "favorite_categories": ["柑橘", "莓果"],
-            },
-            2: {
-                "id": 2,
-                "name": "王芳",
-                "phone": "13800000002",
-                "level_id": 3,
-                "points": 2100,
-                "favorite_categories": ["热带水果", "礼盒"],
-            },
-        }
-        self.rewards = {
-            1: {
-                "id": 1,
-                "title": "10元水果券",
-                "points_cost": 300,
-                "stock": 24,
-                "description": "满39元可用，适合日常补货。",
-            },
-            2: {
-                "id": 2,
-                "title": "精品蓝莓一盒",
-                "points_cost": 680,
-                "stock": 10,
-                "description": "125g装，门店自提。",
-            },
-            3: {
-                "id": 3,
-                "title": "当季果篮升级",
-                "points_cost": 1200,
-                "stock": 8,
-                "description": "果篮增加进口奇异果和车厘子。",
-            },
-        }
-        self.presales = {
-            1: {
-                "id": 1,
-                "title": "云南高山蓝莓预售",
-                "fruit_name": "高山蓝莓",
-                "price": 39.9,
-                "original_price": 49.9,
-                "start_date": date(2026, 6, 1),
-                "end_date": date(2026, 6, 15),
-                "pickup_date": date(2026, 6, 18),
-                "quota": 200,
-                "reserved": 68,
-            },
-            2: {
-                "id": 2,
-                "title": "海南贵妃芒礼盒",
-                "fruit_name": "贵妃芒",
-                "price": 88.0,
-                "original_price": 108.0,
-                "start_date": date(2026, 6, 5),
-                "end_date": date(2026, 6, 20),
-                "pickup_date": date(2026, 6, 23),
-                "quota": 120,
-                "reserved": 35,
-            },
-        }
-        self.fruits = {
-            1: {
-                "id": 1,
-                "name": "阳光玫瑰葡萄",
-                "category": "葡萄",
-                "freshness_score": 98,
-                "origin": "云南",
-                "price": 29.9,
-                "tags": ["高甜", "无籽", "冷链到店"],
-            },
-            2: {
-                "id": 2,
-                "name": "佳沛金奇异果",
-                "category": "进口水果",
-                "freshness_score": 95,
-                "origin": "新西兰",
-                "price": 8.8,
-                "tags": ["维C", "早餐", "会员热购"],
-            },
-            3: {
-                "id": 3,
-                "name": "泰国金枕榴莲",
-                "category": "热带水果",
-                "freshness_score": 92,
-                "origin": "泰国",
-                "price": 42.0,
-                "tags": ["香甜", "预售同款", "高客单"],
-            },
-            4: {
-                "id": 4,
-                "name": "四川爱媛橙",
-                "category": "柑橘",
-                "freshness_score": 96,
-                "origin": "四川",
-                "price": 16.9,
-                "tags": ["多汁", "家庭装", "复购高"],
-            },
-        }
-        self.point_records = [
-            {
-                "id": 1,
-                "member_id": 1,
-                "change": 120,
-                "type": "earn",
-                "note": "购买当季水果",
-                "created_at": "2026-06-01 10:00",
-            },
-            {
-                "id": 2,
-                "member_id": 2,
-                "change": -300,
-                "type": "redeem",
-                "note": "兑换10元水果券",
-                "created_at": "2026-06-01 11:30",
-            },
-        ]
-        self.presale_orders = []
+class BaseStore(ABC):
+    levels: dict[int, dict]
+    members: dict[int, dict]
+    rewards: dict[int, dict]
+    presales: dict[int, dict]
+    fruits: dict[int, dict]
+    point_records: list[dict]
+    presale_orders: list[dict]
+
+    @abstractmethod
+    def load(self) -> None: ...
+
+    @abstractmethod
+    def save(self) -> None: ...
+
+    @abstractmethod
+    def reset(self, dataset: str | None = None) -> None: ...
 
     def next_id(self, bucket: dict[int, dict]) -> int:
         return max(bucket.keys(), default=0) + 1
@@ -161,4 +38,141 @@ class MemoryStore:
         return len(self.presale_orders) + 1
 
 
-store = MemoryStore()
+class MemoryStore(BaseStore):
+    def __init__(self, dataset: str | None = None) -> None:
+        self._dataset = dataset or settings.seed_dataset
+        self.load()
+
+    def load(self) -> None:
+        data = load_seed_data(self._dataset)
+        self.levels = data["levels"]
+        self.members = data["members"]
+        self.rewards = data["rewards"]
+        self.presales = data["presales"]
+        self.fruits = data["fruits"]
+        self.point_records = data["point_records"]
+        self.presale_orders = data["presale_orders"]
+
+    def save(self) -> None:
+        pass
+
+    def reset(self, dataset: str | None = None) -> None:
+        if dataset:
+            self._dataset = dataset
+        self.load()
+
+
+class JsonFileStore(BaseStore):
+    def __init__(
+        self,
+        data_file: str | None = None,
+        dataset: str | None = None,
+        auto_save: bool | None = None,
+    ) -> None:
+        self._data_file = Path(data_file or settings.data_file)
+        self._dataset = dataset or settings.seed_dataset
+        self._auto_save = auto_save if auto_save is not None else settings.auto_save
+        self._lock = threading.Lock()
+        self.load()
+
+    def _data_path(self) -> Path:
+        if self._data_file.is_absolute():
+            return self._data_file
+        return Path(settings.data_dir) / self._data_file
+
+    def load(self) -> None:
+        data_path = self._data_path()
+        if data_path.exists():
+            with self._lock:
+                with open(data_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                data = self._parse_dates(data)
+                self.levels = {int(k): v for k, v in data.get("levels", {}).items()}
+                self.members = {int(k): v for k, v in data.get("members", {}).items()}
+                self.rewards = {int(k): v for k, v in data.get("rewards", {}).items()}
+                self.presales = {int(k): v for k, v in data.get("presales", {}).items()}
+                self.fruits = {int(k): v for k, v in data.get("fruits", {}).items()}
+                self.point_records = data.get("point_records", [])
+                self.presale_orders = data.get("presale_orders", [])
+        else:
+            data = load_seed_data(self._dataset)
+            self.levels = data["levels"]
+            self.members = data["members"]
+            self.rewards = data["rewards"]
+            self.presales = data["presales"]
+            self.fruits = data["fruits"]
+            self.point_records = data["point_records"]
+            self.presale_orders = data["presale_orders"]
+            if self._auto_save:
+                self.save()
+
+    def _parse_dates(self, data: dict[str, Any]) -> dict[str, Any]:
+        for key, value in data.items():
+            if isinstance(value, dict):
+                data[key] = self._parse_dates(value)
+            elif isinstance(value, list):
+                data[key] = [
+                    self._parse_dates(item) if isinstance(item, dict) else item
+                    for item in value
+                ]
+            elif key in ("start_date", "end_date", "pickup_date") and isinstance(
+                value, str
+            ):
+                try:
+                    data[key] = date.fromisoformat(value)
+                except ValueError:
+                    pass
+        return data
+
+    def save(self) -> None:
+        data_path = self._data_path()
+        data_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            data = {
+                "levels": self.levels,
+                "members": self.members,
+                "rewards": self.rewards,
+                "presales": self.presales,
+                "fruits": self.fruits,
+                "point_records": self.point_records,
+                "presale_orders": self.presale_orders,
+            }
+            with open(data_path, "w", encoding="utf-8") as f:
+                json.dump(dump_for_json(data), f, ensure_ascii=False, indent=2)
+
+    def reset(self, dataset: str | None = None) -> None:
+        if dataset:
+            self._dataset = dataset
+        data = load_seed_data(self._dataset)
+        self.levels = data["levels"]
+        self.members = data["members"]
+        self.rewards = data["rewards"]
+        self.presales = data["presales"]
+        self.fruits = data["fruits"]
+        self.point_records = data["point_records"]
+        self.presale_orders = data["presale_orders"]
+        if self._auto_save:
+            data_path = self._data_path()
+            if data_path.exists():
+                data_path.unlink()
+            self.save()
+
+
+def create_store(
+    store_type: str | None = None,
+    dataset: str | None = None,
+    data_file: str | None = None,
+    auto_save: bool | None = None,
+) -> BaseStore:
+    store_type = store_type or settings.store_type
+    if store_type == "memory":
+        return MemoryStore(dataset=dataset)
+    elif store_type == "json":
+        return JsonFileStore(dataset=dataset, data_file=data_file, auto_save=auto_save)
+    else:
+        raise ValueError(
+            f"Unknown store type: {store_type}. Available types: 'memory', 'json'"
+        )
+
+
+store = create_store()

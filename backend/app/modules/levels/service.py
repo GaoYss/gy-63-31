@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.core.persistence import try_save
 from app.core.store import store
 from app.modules.levels.models import Level, LevelCreate
 
@@ -12,6 +13,7 @@ def create_level(payload: LevelCreate) -> Level:
     level_id = store.next_id(store.levels)
     level = {"id": level_id, **payload.model_dump()}
     store.levels[level_id] = level
+    try_save()
     return Level(**level)
 
 
