@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     ports:
       - "18000:8000"
+    volumes:
+      - fruit-data:/app/app/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 10s
@@ -23,3 +25,6 @@ services:
         condition: service_healthy
     ports:
       - "18073:80"
+
+volumes:
+  fruit-data:

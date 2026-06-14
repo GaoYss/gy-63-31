@@ -57,7 +57,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Gift, ListChecks, PackageCheck, WalletCards } from 'lucide-vue-next'
 
 import { fallbackMembers, fallbackRecords, fallbackRewards } from '../api/fallback'
@@ -66,6 +66,7 @@ import { pointApi } from '../api/points'
 import MessageBanner from '../components/MessageBanner.vue'
 import StatCard from '../components/StatCard.vue'
 import { keepList } from '../utils/dataState'
+import { useDataRefresh } from '../utils/refreshState'
 
 const rewards = ref([...fallbackRewards])
 const members = ref([...fallbackMembers])
@@ -78,20 +79,22 @@ const adjustForm = reactive({ change: 100, note: '购买水果获得积分' })
 const currentMember = computed(() => members.value.find((member) => member.id === selectedMemberId.value))
 const totalStock = computed(() => rewards.value.reduce((sum, reward) => sum + reward.stock, 0))
 
-async function loadRecords() {
-  const recordList = await pointApi.records(selectedMemberId.value).catch(() => fallbackRecords)
-  records.value = keepList(recordList, records.value)
+async function loadRecords(forceReplace = false) {
+  const recordList = await pointApi
+    .records(selectedMemberId.value)
+    .catch(() => forceReplace ? [] : fallbackRecords)
+  records.value = keepList(recordList, records.value, forceReplace)
 }
 
-async function loadData() {
+async function loadData(forceReplace = false) {
   const [rewardList, memberList] = await Promise.all([
-    pointApi.rewards().catch(() => fallbackRewards),
-    memberApi.list().catch(() => fallbackMembers),
+    pointApi.rewards().catch(() => forceReplace ? [] : fallbackRewards),
+    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
   ])
-  rewards.value = keepList(rewardList, rewards.value)
-  members.value = keepList(memberList, members.value)
-  selectedMemberId.value = memberList[0]?.id || 1
-  await loadRecords()
+  rewards.value = keepList(rewardList, rewards.value, forceReplace)
+  members.value = keepList(memberList, members.value, forceReplace)
+  selectedMemberId.value = memberList[0]?.id || members.value[0]?.id || 0
+  await loadRecords(forceReplace)
 }
 
 async function redeem(rewardId) {
@@ -123,4 +126,7 @@ async function adjust() {
 }
 
 onMounted(loadData)
+
+const { refreshCounter, isForcedRefresh } = useDataRefresh()
+watch(refreshCounter, () => loadData(isForcedRefresh.value))
 </script>

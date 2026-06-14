@@ -99,7 +99,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { BadgePercent, Crown, Tags, Users } from 'lucide-vue-next'
 
 import { levelApi } from '../api/levels'
@@ -109,6 +109,7 @@ import EmptyState from '../components/EmptyState.vue'
 import MessageBanner from '../components/MessageBanner.vue'
 import StatCard from '../components/StatCard.vue'
 import { keepList } from '../utils/dataState'
+import { useDataRefresh } from '../utils/refreshState'
 
 const members = ref([...fallbackMembers])
 const levels = ref([...fallbackLevels])
@@ -143,14 +144,17 @@ const totalPoints = computed(() => members.value.reduce((sum, member) => sum + m
 const topLevelName = computed(() => levels.value.at(-1)?.name || '-')
 const favoriteCount = computed(() => new Set(members.value.flatMap((member) => member.favorite_categories)).size)
 
-async function loadData() {
+async function loadData(forceReplace = false) {
   const [memberList, levelList] = await Promise.all([
-    memberApi.list().catch(() => fallbackMembers),
-    levelApi.list().catch(() => fallbackLevels),
+    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
+    levelApi.list().catch(() => forceReplace ? [] : fallbackLevels),
   ])
-  members.value = keepList(memberList, members.value)
-  levels.value = keepList(levelList, levels.value)
-  form.level_id = levelList[0]?.id || 1
+  members.value = keepList(memberList, members.value, forceReplace)
+  levels.value = keepList(levelList, levels.value, forceReplace)
+  form.level_id = levelList[0]?.id || levels.value[0]?.id || 1
+  if (forceReplace) {
+    selectedMember.value = null
+  }
 }
 
 async function submit() {
@@ -178,4 +182,7 @@ function selectMember(member) {
 }
 
 onMounted(loadData)
+
+const { refreshCounter, isForcedRefresh } = useDataRefresh()
+watch(refreshCounter, () => loadData(isForcedRefresh.value))
 </script>

@@ -39,7 +39,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Boxes, Gauge, Sprout, UserRound } from 'lucide-vue-next'
 
 import { fallbackMembers, fallbackRecommendations } from '../api/fallback'
@@ -47,6 +47,7 @@ import { memberApi } from '../api/members'
 import { recommendationApi } from '../api/recommendations'
 import StatCard from '../components/StatCard.vue'
 import { keepList } from '../utils/dataState'
+import { useDataRefresh } from '../utils/refreshState'
 
 const members = ref([...fallbackMembers])
 const recommendations = ref([...fallbackRecommendations])
@@ -59,16 +60,24 @@ const selectedMemberName = computed(() => {
 })
 const categoryCount = computed(() => new Set(recommendations.value.map((fruit) => fruit.category)).size)
 
-async function loadRecommendations() {
+async function loadRecommendations(forceReplace = false) {
   const recommendationList = await recommendationApi
     .list(selectedMemberId.value || undefined)
-    .catch(() => fallbackRecommendations)
-  recommendations.value = keepList(recommendationList, recommendations.value)
+    .catch(() => forceReplace ? [] : fallbackRecommendations)
+  recommendations.value = keepList(recommendationList, recommendations.value, forceReplace)
 }
 
-onMounted(async () => {
-  const memberList = await memberApi.list().catch(() => fallbackMembers)
-  members.value = keepList(memberList, members.value)
-  await loadRecommendations()
-})
+async function loadAll(forceReplace = false) {
+  const memberList = await memberApi.list().catch(() => forceReplace ? [] : fallbackMembers)
+  members.value = keepList(memberList, members.value, forceReplace)
+  if (forceReplace) {
+    selectedMemberId.value = 0
+  }
+  await loadRecommendations(forceReplace)
+}
+
+onMounted(loadAll)
+
+const { refreshCounter, isForcedRefresh } = useDataRefresh()
+watch(refreshCounter, () => loadAll(isForcedRefresh.value))
 </script>

@@ -36,7 +36,7 @@
 
         <div class="order-list">
           <h3>预约订单</h3>
-          <article v-for="order in orders" :key="order.id" class="compact-card">
+          <article v-for="order in enrichedOrders" :key="order.id" class="compact-card">
             <div>
               <strong>订单 #{{ order.id }}</strong>
               <span>{{ order.member_name }} · {{ order.presale_title }}</span>
@@ -73,16 +73,21 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { CalendarClock, ClipboardList, Package, ShoppingBag } from 'lucide-vue-next'
 
-import { fallbackPresales } from '../api/fallback'
+import { presaleApi } from '../api/presales'
+import { memberApi } from '../api/members'
+import { fallbackPresales, fallbackMembers } from '../api/fallback'
 import EmptyState from '../components/EmptyState.vue'
 import MessageBanner from '../components/MessageBanner.vue'
 import StatCard from '../components/StatCard.vue'
+import { keepList } from '../utils/dataState'
+import { useDataRefresh } from '../utils/refreshState'
 
-const presales = ref(fallbackPresales.map((item) => ({ ...item })))
+const presales = ref([...fallbackPresales])
 const orders = ref([])
+const members = ref([...fallbackMembers])
 const message = ref('')
 const messageType = ref('success')
 
@@ -102,6 +107,14 @@ const form = reactive({ ...defaultForm })
 const totalQuota = computed(() => presales.value.reduce((sum, item) => sum + numberOf(item.quota), 0))
 const totalReserved = computed(() => presales.value.reduce((sum, item) => sum + numberOf(item.reserved), 0))
 
+const enrichedOrders = computed(() =>
+  orders.value.map((order) => ({
+    ...order,
+    member_name: members.value.find((m) => m.id === order.member_id)?.name || `会员${order.member_id}`,
+    presale_title: presales.value.find((p) => p.id === order.presale_id)?.title || `预售${order.presale_id}`,
+  }))
+)
+
 function numberOf(value) {
   const result = Number(value)
   return Number.isFinite(result) ? result : 0
@@ -117,39 +130,50 @@ function progressOf(presale) {
   return Math.min(100, Math.round((numberOf(presale.reserved) / quota) * 100))
 }
 
-function submit() {
-  const nextId = Math.max(...presales.value.map((item) => item.id), 0) + 1
-  presales.value.unshift({
-    id: nextId,
-    ...form,
-    reserved: 0,
-    remaining: numberOf(form.quota),
-  })
-  Object.assign(form, defaultForm)
-  message.value = '预售活动已发布'
-  messageType.value = 'success'
+async function loadData(forceReplace = false) {
+  const [presaleList, orderList, memberList] = await Promise.all([
+    presaleApi.list().catch(() => forceReplace ? [] : fallbackPresales),
+    presaleApi.orders().catch(() => []),
+    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
+  ])
+  presales.value = keepList(presaleList, presales.value, forceReplace)
+  orders.value = Array.isArray(orderList) ? orderList : []
+  members.value = keepList(memberList, members.value, forceReplace)
 }
 
-function reserve(presaleId) {
-  const presale = presales.value.find((item) => item.id === presaleId)
-  if (!presale) return
+async function submit() {
+  try {
+    await presaleApi.create({ ...form })
+    Object.assign(form, defaultForm)
+    message.value = '预售活动已发布'
+    messageType.value = 'success'
+    await loadData()
+  } catch (error) {
+    message.value = error.message
+    messageType.value = 'error'
+  }
+}
 
-  if (numberOf(presale.reserved) >= numberOf(presale.quota)) {
-    message.value = '预售名额不足'
+async function reserve(presaleId) {
+  const member = members.value[0]
+  if (!member) {
+    message.value = '暂无会员可预约'
     messageType.value = 'error'
     return
   }
-
-  presale.reserved = numberOf(presale.reserved) + 1
-  presale.remaining = Math.max(numberOf(presale.quota) - numberOf(presale.reserved), 0)
-  orders.value.unshift({
-    id: orders.value.length + 1,
-    member_name: '李明',
-    presale_title: presale.title,
-    quantity: 1,
-    amount: numberOf(presale.price),
-  })
-  message.value = '预约成功'
-  messageType.value = 'success'
+  try {
+    await presaleApi.reserve({ member_id: member.id, presale_id: presaleId, quantity: 1 })
+    message.value = '预约成功'
+    messageType.value = 'success'
+    await loadData()
+  } catch (error) {
+    message.value = error.message
+    messageType.value = 'error'
+  }
 }
+
+onMounted(loadData)
+
+const { refreshCounter, isForcedRefresh } = useDataRefresh()
+watch(refreshCounter, () => loadData(isForcedRefresh.value))
 </script>

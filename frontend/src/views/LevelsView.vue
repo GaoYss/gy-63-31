@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { BadgePercent, Percent, Sparkles, TrendingUp } from 'lucide-vue-next'
 
 import { levelApi } from '../api/levels'
@@ -67,6 +67,7 @@ import { fallbackLevels } from '../api/fallback'
 import MessageBanner from '../components/MessageBanner.vue'
 import StatCard from '../components/StatCard.vue'
 import { keepList } from '../utils/dataState'
+import { useDataRefresh } from '../utils/refreshState'
 
 const levels = ref([...fallbackLevels])
 const benefitText = ref('')
@@ -90,9 +91,9 @@ function levelProgress(level) {
   return Math.max(12, Math.round((level.min_points / maxMinPoints.value) * 100))
 }
 
-async function loadLevels() {
-  const levelList = await levelApi.list().catch(() => fallbackLevels)
-  levels.value = keepList(levelList, levels.value)
+async function loadLevels(forceReplace = false) {
+  const levelList = await levelApi.list().catch(() => forceReplace ? [] : fallbackLevels)
+  levels.value = keepList(levelList, levels.value, forceReplace)
 }
 
 async function submit() {
@@ -116,4 +117,7 @@ async function submit() {
 }
 
 onMounted(loadLevels)
+
+const { refreshCounter, isForcedRefresh } = useDataRefresh()
+watch(refreshCounter, () => loadLevels(isForcedRefresh.value))
 </script>

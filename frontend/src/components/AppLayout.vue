@@ -23,10 +23,7 @@
           <p>Fruit Store CRM</p>
           <h1>{{ currentTitle }}</h1>
         </div>
-        <div class="status-pill">
-          <Activity size="16" />
-          <span>运行中</span>
-        </div>
+        <DataManager />
       </header>
 
       <ErrorBoundary>

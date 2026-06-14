@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { CalendarClock, Gift, Sprout, Users } from 'lucide-vue-next'
 
 import { memberApi } from '../api/members'
@@ -74,6 +74,7 @@ import {
 } from '../api/fallback'
 import StatCard from '../components/StatCard.vue'
 import { keepList } from '../utils/dataState'
+import { useDataRefresh } from '../utils/refreshState'
 
 const members = ref([...fallbackMembers])
 const presales = ref([...fallbackPresales])
@@ -82,16 +83,22 @@ const recommendations = ref([...fallbackRecommendations])
 
 const topMembers = computed(() => [...members.value].sort((a, b) => b.points - a.points).slice(0, 5))
 
-onMounted(async () => {
+const { refreshCounter, isForcedRefresh } = useDataRefresh()
+
+async function loadAll(forceReplace = false) {
   const [memberList, presaleList, rewardList, recommendationList] = await Promise.all([
-    memberApi.list().catch(() => fallbackMembers),
-    presaleApi.list().catch(() => fallbackPresales),
-    pointApi.rewards().catch(() => fallbackRewards),
-    recommendationApi.list().catch(() => fallbackRecommendations),
+    memberApi.list().catch(() => forceReplace ? [] : fallbackMembers),
+    presaleApi.list().catch(() => forceReplace ? [] : fallbackPresales),
+    pointApi.rewards().catch(() => forceReplace ? [] : fallbackRewards),
+    recommendationApi.list().catch(() => forceReplace ? [] : fallbackRecommendations),
   ])
-  members.value = keepList(memberList, members.value)
-  presales.value = keepList(presaleList, presales.value)
-  rewards.value = keepList(rewardList, rewards.value)
-  recommendations.value = keepList(recommendationList, recommendations.value)
-})
+  members.value = keepList(memberList, members.value, forceReplace)
+  presales.value = keepList(presaleList, presales.value, forceReplace)
+  rewards.value = keepList(rewardList, rewards.value, forceReplace)
+  recommendations.value = keepList(recommendationList, recommendations.value, forceReplace)
+}
+
+onMounted(loadAll)
+
+watch(refreshCounter, () => loadAll(isForcedRefresh.value))
 </script>
